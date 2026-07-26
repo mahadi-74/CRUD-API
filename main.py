@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from typing import Optional
 
 app = FastAPI(title="Task API", version="1.0")
 
@@ -11,6 +12,10 @@ async def validation_exception_handler(request, exc):
 
 class TaskCreate(BaseModel):
     title: str
+
+class TaskUpdate(BaseModel):
+    title: Optional[str] = None
+    done: Optional[bool] = None
 
 tasks = [
     {"id": 1, "title": "Buy milk", "done": False},
@@ -47,5 +52,29 @@ def create_task(task_in: TaskCreate):
     new_task = {"id": new_id, "title": title, "done": False}
     tasks.append(new_task)
     return new_task
+
+@app.put("/tasks/{task_id}")
+def update_task(task_id: int, task_in: TaskUpdate):
+    if task_in.title is None and task_in.done is None:
+        raise HTTPException(status_code=400, detail="Empty body or invalid fields")
+    if task_in.title is not None and not task_in.title.strip():
+        raise HTTPException(status_code=400, detail="Title cannot be empty")
+    
+    for task in tasks:
+        if task["id"] == task_id:
+            if task_in.title is not None:
+                task["title"] = task_in.title.strip()
+            if task_in.done is not None:
+                task["done"] = task_in.done
+            return task
+    raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+
+@app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_task(task_id: int):
+    for i, task in enumerate(tasks):
+        if task["id"] == task_id:
+            del tasks[i]
+            return
+    raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
 
 
