@@ -1,6 +1,16 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, status
+from pydantic import BaseModel
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 app = FastAPI(title="Task API", version="1.0")
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request, exc):
+    return JSONResponse(status_code=400, content={"error": "Invalid or missing fields. Title is required."})
+
+class TaskCreate(BaseModel):
+    title: str
 
 tasks = [
     {"id": 1, "title": "Buy milk", "done": False},
@@ -26,4 +36,16 @@ def get_task(task_id: int):
         if task["id"] == task_id:
             return task
     raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+
+@app.post("/tasks", status_code=status.HTTP_201_CREATED)
+def create_task(task_in: TaskCreate):
+    title = task_in.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Title is required and cannot be empty")
+    
+    new_id = max((t["id"] for t in tasks), default=0) + 1
+    new_task = {"id": new_id, "title": title, "done": False}
+    tasks.append(new_task)
+    return new_task
+
 
