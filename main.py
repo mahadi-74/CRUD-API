@@ -34,9 +34,14 @@ def health_check():
     return {"status": "ok"}
 
 @app.get("/tasks")
-def get_tasks():
-    """Lists all tasks."""
-    return tasks
+def get_tasks(done: Optional[bool] = None, search: Optional[str] = None):
+    """Lists all tasks. Optionally filter by done status or search by title."""
+    result = tasks
+    if done is not None:
+        result = [t for t in result if t["done"] == done]
+    if search is not None:
+        result = [t for t in result if search.lower() in t["title"].lower()]
+    return result
 
 @app.get("/tasks/{task_id}")
 def get_task(task_id: int):
@@ -83,5 +88,24 @@ def delete_task(task_id: int):
             del tasks[i]
             return
     raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+
+@app.get("/stats")
+def get_stats():
+    """Returns statistics about the tasks."""
+    total = len(tasks)
+    done_count = sum(1 for t in tasks if t["done"])
+    return {"total": total, "done": done_count, "open": total - done_count}
+
+@app.post("/reset", status_code=status.HTTP_200_OK)
+def reset_tasks():
+    """Restores the initial 3 example tasks."""
+    global tasks
+    tasks.clear()
+    tasks.extend([
+        {"id": 1, "title": "Buy milk", "done": False},
+        {"id": 2, "title": "Read a book", "done": False},
+        {"id": 3, "title": "Do laundry", "done": True},
+    ])
+    return {"status": "reset successful"}
 
 
